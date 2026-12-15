@@ -657,8 +657,19 @@ const fnet_uint8_t *_fnet_dns_get_rr_name(char *rr_name, fnet_uint32_t rr_name_s
         * | 1  1|                OFFSET                   |
         * +--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+--+  
         * Check if compression is used: */
+        if(ptr >= (packet + packet_size)) /* The next length octet must be inside the received message.*/
+        {
+            length = 1; /* Malformed */
+            break;
+        }
+
         while((*ptr & FNET_DNS_NAME_COMPRESSED_MASK) == FNET_DNS_NAME_COMPRESSED_MASK)
         {
+            if((ptr + 1) >= (packet + packet_size)) /* Both pointer octets must be inside the received message.*/
+            {
+                break; /* Error, caught by the compression-flag check below.*/
+            }
+
             if(offset == 0) /* Is it first compression?*/
             {
                 result += 2; /* 2 bytes (compression+length) */
@@ -700,7 +711,7 @@ const fnet_uint8_t *_fnet_dns_get_rr_name(char *rr_name, fnet_uint32_t rr_name_s
              * destination: a label body must not run past packet + packet_size.
              * Without this, a label-length octet near the end of the message
              * makes the copy below read past the received data (CWE-125). */
-            if((ptr + (fnet_size_t)length + 1u) > (packet + packet_size))
+            if(((fnet_size_t)length + 1u) > (fnet_size_t)((packet + packet_size) - ptr))
             {
                 length = 1; /* mark malformed (as the rr_name_size branch does) */
                 break;
